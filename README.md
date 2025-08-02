@@ -108,4 +108,16 @@ python user_manager.py list
 
 - 确保ESP8266设备在指定IP地址上运行
 - 网络连接稳定以确保正常通信
-- 建议在生产环境中使用数据库存储用户信息 
+- 建议在生产环境中使用数据库存储用户信息
+
+## ESP8266硬件部分
+
+本项目包含ESP8266硬件控制器，详细说明请参考：
+- [ESP8266_README.md](ESP8266_README.md) - ESP8266硬件配置和使用说明
+
+### 快速开始
+1. 按照 [ESP8266_README.md](ESP8266_README.md) 配置硬件
+2. 上传 `esp8266_http.ino` 到ESP8266
+3. 记录ESP8266的IP地址
+4. 在 `config.json` 中配置ESP8266地址
+5. 运行Flask应用进行控制 
