@@ -1,93 +1,111 @@
-# 服务器局网控制esp
+# ESP8266 继电器控制系统（带登录功能）
 
+这是一个基于Flask的Web应用，用于远程控制ESP8266继电器，并包含用户认证功能。
 
+## 功能特性
 
-## Getting started
+- 🔐 用户登录认证
+- 🎛️ 继电器远程控制（开启/关闭）
+- 📊 实时状态监控
+- 📱 响应式Web界面
+- 🔒 会话管理
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 安装和运行
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 1. 安装依赖
 
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin http://gitlib.makisesoyorin.online/soyorin/esp.git
-git branch -M main
-git push -uf origin main
+```bash
+pip install -r requirements.txt
 ```
 
-## Integrate with your tools
+### 2. 运行应用
 
-- [ ] [Set up project integrations](http://gitlib.makisesoyorin.online/soyorin/esp/-/settings/integrations)
+```bash
+python app.py
+```
 
-## Collaborate with your team
+应用将在 `http://localhost:25556` 启动。
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## 默认登录信息
 
-## Test and Deploy
+- **用户名**: `admin`
+- **密码**: `admin123`
 
-Use the built-in continuous integration in GitLab.
+## 使用说明
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+1. 访问 `http://localhost:25556`
+2. 系统会自动跳转到登录页面
+3. 使用默认凭据登录
+4. 登录后可以控制继电器和查看状态
 
-***
+## 配置
 
-# Editing this README
+### ESP8266 地址配置
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+在 `config.json` 文件中修改 `esp_url` 字段：
 
-## Suggestions for a good README
+```json
+{
+    "esp_url": "http://你的ESP8266的IP地址:端口"
+}
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 用户管理
 
-## Name
-Choose a self-explaining name for your project.
+用户信息现在存储在 `config.json` 配置文件中，而不是硬编码在程序中。你可以使用提供的用户管理脚本来管理用户：
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+#### 使用用户管理脚本
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+# 交互模式
+python user_manager.py
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+# 命令行模式
+python user_manager.py add <用户名> <密码> [显示名]
+python user_manager.py delete <用户名>
+python user_manager.py password <用户名> <新密码>
+python user_manager.py list
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+#### 手动编辑配置文件
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+你也可以直接编辑 `config.json` 文件：
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```json
+{
+    "users": {
+        "admin": {
+            "password": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+            "name": "管理员"
+        },
+        "user1": {
+            "password": "ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f",
+            "name": "用户1"
+        }
+    },
+    "esp_url": "http://192.168.10.21:25555"
+}
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+**注意**: 密码字段是SHA256哈希值，不是明文密码。
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## 安全说明
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+- 密码使用SHA256哈希存储
+- 所有控制接口都需要登录验证
+- 会话使用随机密钥加密
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## API接口
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+- `GET /` - 主控制页面（需要登录）
+- `GET /login` - 登录页面
+- `POST /login` - 登录处理
+- `GET /logout` - 登出
+- `GET /control/<cmd>` - 控制继电器（需要登录）
+- `GET /status` - 获取状态（需要登录）
 
-## License
-For open source projects, say how it is licensed.
+## 注意事项
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- 确保ESP8266设备在指定IP地址上运行
+- 网络连接稳定以确保正常通信
+- 建议在生产环境中使用数据库存储用户信息 

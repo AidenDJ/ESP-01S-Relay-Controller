@@ -1,10 +1,165 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template_string, request, redirect, url_for, flash, session
+from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 import requests
+import hashlib
+import os
+import json
 
 app = Flask(__name__)
-ESP_URL = "http://192.168.10.21:25555"  # ESP8266 的局域网地址
+app.secret_key = os.urandom(24)  # 用于会话加密
 
-# 完整的 HTML GUI 页面
+# 初始化Flask-Login
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'login'
+
+# 从配置文件加载设置
+def load_config():
+    try:
+        with open('config.json', 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        # 如果配置文件不存在，创建默认配置
+        default_config = {
+            "users": {
+                "admin": {
+                    "password": hashlib.sha256('admin123'.encode()).hexdigest(),
+                    "name": "管理员"
+                }
+            },
+            "esp_url": "http://192.168.10.21:25555"
+        }
+        with open('config.json', 'w', encoding='utf-8') as f:
+            json.dump(default_config, f, indent=4, ensure_ascii=False)
+        return default_config
+
+config = load_config()
+users = config['users']
+ESP_URL = config['esp_url']
+
+class User(UserMixin):
+    def __init__(self, username):
+        self.id = username
+        self.username = username
+        self.name = users.get(username, {}).get('name', username)
+
+@login_manager.user_loader
+def load_user(user_id):
+    if user_id in users:
+        return User(user_id)
+    return None
+
+# 登录页面HTML模板
+LOGIN_TEMPLATE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>登录 - ESP8266 继电器控制</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .login-container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input[type="text"]:focus, input[type="password"]:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .btn-login:hover {
+            background: #0056b3;
+        }
+        .error-message {
+            color: #dc3545;
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f8d7da;
+            border-radius: 5px;
+        }
+        .success-message {
+            color: #155724;
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #d4edda;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>用户登录</h1>
+        
+        {% if error %}
+        <div class="error-message">{{ error }}</div>
+        {% endif %}
+        
+        {% if success %}
+        <div class="success-message">{{ success }}</div>
+        {% endif %}
+        
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="form-group">
+                <label for="username">用户名:</label>
+                <input type="text" id="username" name="username" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">密码:</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            
+            <button type="submit" class="btn-login">登录</button>
+        </form>
+    </div>
+</body>
+</html>
+"""
+
+# 完整的 HTML GUI 页面（添加了用户信息和登出按钮）
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
@@ -25,9 +180,35 @@ HTML_TEMPLATE = """
             padding: 20px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
         }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .user-info {
+            font-size: 14px;
+            color: #666;
+        }
+        .logout-btn {
+            padding: 8px 15px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .logout-btn:hover {
+            background: #5a6268;
+        }
         h1 {
             color: #333;
             text-align: center;
+            margin: 0;
         }
         .status {
             text-align: center;
@@ -80,7 +261,13 @@ HTML_TEMPLATE = """
 </head>
 <body>
     <div class="container">
-        <h1>继电器远程控制</h1>
+        <div class="header">
+            <h1>继电器远程控制</h1>
+            <div class="user-info">
+                欢迎, {{ current_user.name }}! 
+                <a href="{{ url_for('logout') }}" class="logout-btn">登出</a>
+            </div>
+        </div>
         
         <div id="status" class="status off">状态: 断开</div>
         
@@ -160,12 +347,41 @@ HTML_TEMPLATE = """
 </html>
 """
 
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """登录页面"""
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        if username in users:
+            hashed_password = hashlib.sha256(password.encode()).hexdigest()
+            if users[username]['password'] == hashed_password:
+                user = User(username)
+                login_user(user)
+                return redirect(url_for('index'))
+            else:
+                return render_template_string(LOGIN_TEMPLATE, error='密码错误')
+        else:
+            return render_template_string(LOGIN_TEMPLATE, error='用户名不存在')
+    
+    return render_template_string(LOGIN_TEMPLATE)
+
+@app.route('/logout')
+@login_required
+def logout():
+    """登出"""
+    logout_user()
+    return redirect(url_for('login'))
+
 @app.route('/')
+@login_required
 def index():
     """显示控制页面"""
-    return HTML_TEMPLATE  # 直接返回 HTML 字符串
+    return render_template_string(HTML_TEMPLATE)
 
 @app.route('/control/<cmd>')
+@login_required
 def control(cmd):
     """控制继电器"""
     try:
@@ -175,6 +391,7 @@ def control(cmd):
         return f"控制失败: {str(e)}", 500
 
 @app.route('/status')
+@login_required
 def status():
     """获取继电器状态"""
     try:
